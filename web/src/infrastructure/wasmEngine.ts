@@ -8,6 +8,31 @@ interface EmscriptenModule {
 
 type ModuleFactory = (options?: Record<string, unknown>) => Promise<EmscriptenModule>
 
+declare global {
+  interface Window {
+    createGame24Module?: ModuleFactory
+  }
+}
+
+let moduleScriptPromise: Promise<ModuleFactory> | null = null
+
+function loadModuleFactory(): Promise<ModuleFactory> {
+  if (window.createGame24Module) return Promise.resolve(window.createGame24Module)
+  if (moduleScriptPromise) return moduleScriptPromise
+  moduleScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = `${import.meta.env.BASE_URL}wasm/game24.js`
+    script.async = true
+    script.onload = () => {
+      if (window.createGame24Module) resolve(window.createGame24Module)
+      else reject(new Error('The Emscripten module factory was not registered.'))
+    }
+    script.onerror = () => reject(new Error(`Unable to load ${script.src}`))
+    document.head.append(script)
+  })
+  return moduleScriptPromise
+}
+
 class WasmEngine implements GameEngine {
   readonly implementation = 'wasm' as const
   constructor(private readonly module: EmscriptenModule) {}
@@ -44,9 +69,8 @@ class WasmEngine implements GameEngine {
 
 export async function createEngine(): Promise<GameEngine> {
   try {
-    const moduleUrl = `${import.meta.env.BASE_URL}wasm/game24.js`
-    const imported = await import(/* @vite-ignore */ moduleUrl) as { default: ModuleFactory }
-    return new WasmEngine(await imported.default())
+    const factory = await loadModuleFactory()
+    return new WasmEngine(await factory())
   } catch (error) {
     console.info('WASM unavailable; using the TypeScript development engine.', error)
     return new LocalEngine()

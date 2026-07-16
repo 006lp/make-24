@@ -13,3 +13,7 @@ All notable changes to this project are documented in this file.
 - Responsive accessible UI with keyboard focus states and reduced-motion support.
 - Emscripten build script and a TypeScript development fallback.
 - Chinese and English project documentation.
+
+### Fixed
+
+- Load the Emscripten glue code as a public runtime script instead of importing it as a Vite source module.

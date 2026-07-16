@@ -19,7 +19,7 @@ try {
         -Icore/include `
         -O3 `
         -sMODULARIZE=1 `
-        -sEXPORT_ES6=1 `
+        -sEXPORT_NAME=createGame24Module `
         -sENVIRONMENT=web `
         -sALLOW_MEMORY_GROWTH=1 `
         '-sEXPORTED_FUNCTIONS=["_game24_wasm_generate","_game24_wasm_card","_game24_wasm_puzzle_index","_game24_wasm_validate","_game24_wasm_solution","_game24_wasm_reverse_mask"]' `

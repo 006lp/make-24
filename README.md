@@ -89,6 +89,8 @@ web/public/wasm/game24.wasm
 
 页面右上角会显示 `C · WASM`。
 
+生成的 Emscripten 胶水脚本放在 Vite 的 `public/wasm` 中，并通过普通脚本标签加载；不要在 TypeScript 源码中使用 `import('/wasm/game24.js')`，因为 Vite 的 `public` 文件不会参与模块转换。
+
 ## 常用命令
 
 ```powershell
