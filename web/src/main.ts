@@ -9,9 +9,44 @@ if (!root) throw new Error('Missing #app root element')
 
 const engine = await createEngine()
 const session = new GameSession(engine)
+let lastViewSignature = ''
 
-function render(): void {
-  root!.innerHTML = renderApp(session.snapshot(), engine.implementation)
+function viewSignature(state: ReturnType<GameSession['snapshot']>): string {
+  return JSON.stringify({
+    mode: state.mode,
+    puzzle: state.puzzle,
+    inputTokens: state.inputTokens,
+    expression: state.expression,
+    message: state.message,
+    score: state.score,
+    streak: state.streak,
+    started: state.started,
+    finished: state.finished,
+    roundLocked: state.roundLocked,
+    hintUsed: state.hintUsed,
+    dailyCompleted: state.dailyCompleted,
+  })
+}
+
+function updateClocks(state: ReturnType<GameSession['snapshot']>): void {
+  const survivalClock = root!.querySelector<HTMLElement>('[data-clock="survival"]')
+  if (survivalClock) {
+    const seconds = Math.ceil(state.remainingMs / 1000)
+    survivalClock.textContent = `${seconds}s`
+    root!.querySelector<HTMLElement>('[data-timer]')?.classList.toggle('urgent', seconds <= 10)
+  }
+  const dailyClock = root!.querySelector<HTMLElement>('[data-clock="daily"]')
+  if (dailyClock) dailyClock.textContent = `${(state.elapsedMs / 1000).toFixed(1)}s`
+}
+
+function render(force = false): void {
+  const state = session.snapshot()
+  const signature = viewSignature(state)
+  if (force || signature !== lastViewSignature) {
+    root!.innerHTML = renderApp(state, engine.implementation)
+    lastViewSignature = signature
+  }
+  updateClocks(state)
 }
 
 root.addEventListener('click', (event) => {
@@ -41,5 +76,5 @@ root.addEventListener('keydown', (event) => {
   }
 })
 
-window.setInterval(render, 250)
-render()
+window.setInterval(() => render(), 100)
+render(true)

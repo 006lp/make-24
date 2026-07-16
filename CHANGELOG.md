@@ -27,3 +27,4 @@ All notable changes to this project are documented in this file.
 - Replace reverse-mode DFS checks with sorted binary searches over the 1362-entry solution table.
 - Disable hints in the daily challenge.
 - Allow only one time penalty for a survival hint per puzzle and reset the streak whenever a hint is used.
+- Update timer text in place instead of rebuilding the entire interface on every tick, preventing hover flicker and missed clicks.

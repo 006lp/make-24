@@ -34,9 +34,9 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
           <div class="game-meta">
             <div><span>得分</span><strong>${state.score}</strong></div>
             ${state.mode === 'survival'
-              ? `<div class="timer ${time <= 10 ? 'urgent' : ''}"><span>剩余</span><strong>${time}s</strong></div>`
+              ? `<div class="timer ${time <= 10 ? 'urgent' : ''}" data-timer><span>剩余</span><strong data-clock="survival">${time}s</strong></div>`
               : state.mode === 'daily'
-                ? `<div><span>用时</span><strong>${dailySeconds}s</strong></div>`
+                ? `<div><span>用时</span><strong data-clock="daily">${dailySeconds}s</strong></div>`
                 : `<div><span>连胜</span><strong>${state.streak}</strong></div>`}
           </div>
           ${state.started ? `
