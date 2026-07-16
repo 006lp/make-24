@@ -46,6 +46,30 @@ function solve(items: Fraction[]): string | null {
   return null
 }
 
+function solveEvery(items: Fraction[], output = new Set<string>()): Set<string> {
+  if (items.length === 1) {
+    if (items[0].n === 24 * items[0].d) output.add(items[0].expression)
+    return output
+  }
+  for (let i = 0; i < items.length; i += 1) {
+    for (let j = i + 1; j < items.length; j += 1) {
+      const a = items[i]
+      const b = items[j]
+      const rest = items.filter((_, index) => index !== i && index !== j)
+      const candidates = [
+        fraction(a.n * b.d + b.n * a.d, a.d * b.d, `(${a.expression}+${b.expression})`),
+        fraction(a.n * b.n, a.d * b.d, `(${a.expression}*${b.expression})`),
+        fraction(a.n * b.d - b.n * a.d, a.d * b.d, `(${a.expression}-${b.expression})`),
+        fraction(b.n * a.d - a.n * b.d, a.d * b.d, `(${b.expression}-${a.expression})`),
+      ]
+      if (b.n !== 0) candidates.push(fraction(a.n * b.d, a.d * b.n, `(${a.expression}/${b.expression})`))
+      if (a.n !== 0) candidates.push(fraction(b.n * a.d, b.d * a.n, `(${b.expression}/${a.expression})`))
+      for (const candidate of candidates) solveEvery([...rest, candidate], output)
+    }
+  }
+  return output
+}
+
 function usedNumbers(expression: string): number[] {
   return expression.match(/\d+/g)?.map(Number) ?? []
 }
@@ -123,6 +147,10 @@ export class LocalEngine implements GameEngine {
 
   solution(cards: readonly number[]): string {
     return solve(cards.map((value) => ({ n: value, d: 1, expression: String(value) }))) ?? ''
+  }
+
+  allSolutions(cards: readonly number[]): string[] {
+    return [...solveEvery(cards.map((value) => ({ n: value, d: 1, expression: String(value) })))].sort()
   }
 
   validate(cards: readonly number[], expression: string): ValidationResult {

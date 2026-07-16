@@ -50,6 +50,15 @@ class WasmEngine implements GameEngine {
     return String(this.module.ccall('game24_wasm_solution', 'string', ['number', 'number', 'number', 'number'], [...cards]))
   }
 
+  allSolutions(cards: readonly number[]): string[] {
+    const count = Number(this.module.ccall(
+      'game24_wasm_solve_all', 'number', ['number', 'number', 'number', 'number'], [...cards],
+    ))
+    return Array.from({ length: count }, (_, index) => String(
+      this.module.ccall('game24_wasm_solution_at', 'string', ['number'], [index]),
+    ))
+  }
+
   validate(cards: readonly number[], expression: string): ValidationResult {
     return Number(this.module.ccall(
       'game24_wasm_validate', 'number', ['number', 'number', 'number', 'number', 'string'], [...cards, expression],

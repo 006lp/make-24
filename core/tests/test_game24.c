@@ -57,12 +57,28 @@ static void test_reverse(void)
     assert(game24_reverse_answer_count(mask) > 0);
 }
 
+static void test_all_solutions(void)
+{
+    int cards[4] = {1, 3, 4, 6};
+    int maximum_cards[4] = {1, 1, 11, 13};
+    Game24SolutionSet solutions;
+    int index;
+    assert(game24_find_all_solutions(cards, &solutions) > 0);
+    assert(!solutions.truncated);
+    for (index = 0; index < solutions.count; ++index) {
+        assert(game24_validate_expression(cards, solutions.expressions[index]) == GAME24_VALID);
+    }
+    assert(game24_find_all_solutions(maximum_cards, &solutions) == 22);
+    assert(!solutions.truncated);
+}
+
 int main(void)
 {
     test_solver();
     test_validation();
     test_generator();
     test_reverse();
+    test_all_solutions();
     puts("game24 core tests passed");
     return 0;
 }

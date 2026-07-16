@@ -13,6 +13,9 @@ All notable changes to this project are documented in this file.
 - Responsive accessible UI with keyboard focus states and reduced-motion support.
 - Emscripten build script and a TypeScript development fallback.
 - Chinese and English project documentation.
+- A dedicated all-solutions C enumerator based on normalized expression trees, fixed-pool allocation, and associative/commutative deduplication.
+- WASM APIs and a frontend solver mode for selecting four values and displaying every distinct solution.
+- An exhaustive 1820-combination analyzer proving the 64-result capacity is sufficient; the observed maximum is 22 solutions.
 
 ### Fixed
 

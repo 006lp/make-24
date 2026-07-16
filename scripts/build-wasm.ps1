@@ -13,6 +13,7 @@ Push-Location $root
 try {
     & emcc `
         core/src/solver.c `
+        core/src/all_solutions.c `
         core/src/expression.c `
         core/src/generator.c `
         core/src/wasm_api.c `
@@ -22,7 +23,7 @@ try {
         -sEXPORT_NAME=createGame24Module `
         -sENVIRONMENT=web `
         -sALLOW_MEMORY_GROWTH=1 `
-        '-sEXPORTED_FUNCTIONS=["_game24_wasm_generate","_game24_wasm_card","_game24_wasm_puzzle_index","_game24_wasm_validate","_game24_wasm_solution","_game24_wasm_reverse_mask"]' `
+        '-sEXPORTED_FUNCTIONS=["_game24_wasm_generate","_game24_wasm_card","_game24_wasm_puzzle_index","_game24_wasm_validate","_game24_wasm_solution","_game24_wasm_reverse_mask","_game24_wasm_solve_all","_game24_wasm_solution_at","_game24_wasm_solutions_truncated"]' `
         '-sEXPORTED_RUNTIME_METHODS=["ccall"]' `
         -o $output
     if ($LASTEXITCODE -ne 0) { throw 'WASM compilation failed.' }

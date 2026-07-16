@@ -11,6 +11,7 @@
 
 static Game24Puzzle current_puzzle;
 static char solution_buffer[96];
+static Game24SolutionSet all_solutions;
 
 GAME24_EXPORT int game24_wasm_generate(uint32_t seed)
 {
@@ -47,4 +48,21 @@ GAME24_EXPORT const char *game24_wasm_solution(int a, int b, int c, int d)
 GAME24_EXPORT int game24_wasm_reverse_mask(int a, int b, int c)
 {
     return game24_reverse_answer_mask(a, b, c);
+}
+
+GAME24_EXPORT int game24_wasm_solve_all(int a, int b, int c, int d)
+{
+    int cards[GAME24_CARD_COUNT] = {a, b, c, d};
+    return game24_find_all_solutions(cards, &all_solutions);
+}
+
+GAME24_EXPORT const char *game24_wasm_solution_at(int index)
+{
+    if (index < 0 || index >= all_solutions.count) return "";
+    return all_solutions.expressions[index];
+}
+
+GAME24_EXPORT int game24_wasm_solutions_truncated(void)
+{
+    return all_solutions.truncated;
 }

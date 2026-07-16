@@ -6,6 +6,7 @@ const modes: Array<{ id: GameMode; label: string; description: string }> = [
   { id: 'daily', label: '每日挑战', description: '每天同一道' },
   { id: 'reverse', label: '反向 24 点', description: '填写缺失数字' },
   { id: 'survival', label: '限时生存', description: '答对赢时间' },
+  { id: 'solver', label: '全部解法', description: '自选数字求解' },
 ]
 
 export function renderApp(state: Readonly<SessionState>, implementation: string): string {
@@ -32,14 +33,16 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
         </nav>
         <section class="game-card" aria-live="polite">
           <div class="game-meta">
-            <div><span>得分</span><strong>${state.score}</strong></div>
+            <div><span>${state.mode === 'solver' ? '数字' : '得分'}</span><strong>${state.mode === 'solver' ? 4 : state.score}</strong></div>
             ${state.mode === 'survival'
               ? `<div class="timer ${time <= 10 ? 'urgent' : ''}" data-timer><span>剩余</span><strong data-clock="survival">${time}s</strong></div>`
               : state.mode === 'daily'
                 ? `<div><span>用时</span><strong data-clock="daily">${dailySeconds}s</strong></div>`
+                : state.mode === 'solver'
+                  ? `<div><span>解法</span><strong>${state.solutions.length}</strong></div>`
                 : `<div><span>连胜</span><strong>${state.streak}</strong></div>`}
           </div>
-          ${state.mode === 'survival' && state.finished ? `
+          ${state.mode === 'solver' && state.started ? renderSolver(state) : state.mode === 'survival' && state.finished ? `
             <div class="result-panel" role="status">
               <span class="result-kicker">挑战结束</span>
               <strong>时间到</strong>
@@ -66,11 +69,11 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
             <div class="start-panel">
               <strong>${modeTitle(state.mode)}</strong>
               <p>${modeInstructions(state.mode)}</p>
-              <button class="button primary start-button" data-action="start" ${state.dailyCompleted ? 'disabled' : ''}>${state.dailyCompleted ? '今日已完成' : '开始游戏'}</button>
+              <button class="button primary start-button" data-action="start" ${state.dailyCompleted ? 'disabled' : ''}>${state.dailyCompleted ? '今日已完成' : state.mode === 'solver' ? '打开解题器' : '开始游戏'}</button>
             </div>
           `}
           ${state.mode === 'survival' && state.finished ? '' : `<p class="message ${state.message.includes('正确') ? 'success' : ''}">${state.message}</p>`}
-          ${state.started && !(state.mode === 'survival' && state.finished) ? `<div class="actions">
+          ${state.started && state.mode !== 'solver' && !(state.mode === 'survival' && state.finished) ? `<div class="actions">
             <button class="button secondary" data-action="hint" ${!interactive || state.mode === 'daily' || (state.mode === 'survival' && state.hintUsed) ? 'disabled' : ''}>${state.mode === 'survival' && state.hintUsed ? '本题已提示' : '查看提示'}</button>
             <button class="button secondary" data-action="next" ${!interactive || state.mode === 'daily' ? 'disabled' : ''}>换一题</button>
             ${state.finished
@@ -93,8 +96,35 @@ function modeInstructions(mode: GameMode): string {
     daily: '每天只有一道固定题目，完成后记录今日成绩。',
     reverse: '给出三张牌，从 1 至 13 中选择一个可以补成 24 的数字。',
     survival: '初始 60 秒，答对加时、答错扣时，倒计时从点击开始时启动。',
+    solver: '自由选择四个 1 至 13 的数字，生成经过结合律与交换律去重的全部解法。',
   }
   return instructions[mode]
+}
+
+function renderSolver(state: Readonly<SessionState>): string {
+  const options = Array.from({ length: 13 }, (_, index) => index + 1)
+  return `
+    <div class="solver-panel">
+      <div class="solver-selectors" aria-label="选择四个数字">
+        ${state.solverCards.map((selected, index) => `
+          <label>
+            <span>数字 ${index + 1}</span>
+            <select data-solver-index="${index}">
+              ${options.map((value) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${value}</option>`).join('')}
+            </select>
+          </label>`).join('')}
+      </div>
+      <button class="button primary solver-submit" data-action="solve-all">生成所有解</button>
+      ${state.solutions.length > 0 ? `
+        <div class="solution-summary">
+          <strong>共 ${state.solutions.length} 个本质不同的解法</strong>
+          ${state.solutionsTruncated ? '<small>结果达到显示上限</small>' : ''}
+        </div>
+        <ol class="solution-list">
+          ${state.solutions.map((solution) => `<li><code>${escapeHtml(solution)} = 24</code></li>`).join('')}
+        </ol>
+      ` : '<div class="solver-empty">选择数字后点击按钮，解法会显示在这里。</div>'}
+    </div>`
 }
 
 function escapeHtml(value: string): string {

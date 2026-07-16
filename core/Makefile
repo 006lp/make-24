@@ -1,7 +1,7 @@
 CC ?= gcc
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Wpedantic
 INCLUDES = -Iinclude
-SOURCES = src/solver.c src/expression.c src/generator.c
+SOURCES = src/solver.c src/all_solutions.c src/expression.c src/generator.c
 
 .PHONY: test clean
 

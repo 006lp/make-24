@@ -5,6 +5,7 @@ Make 24 is a browser puzzle game with a reusable C rules engine compiled to WebA
 ## Features
 
 - Classic, deterministic daily, reverse, and timed survival modes.
+- An all-solutions tool where users select four values and enumerate every associative/commutative-normalized expression.
 - Exact rational arithmetic in the C solver and expression validator.
 - A fixed cross-platform PRNG instead of implementation-defined `rand()` sequences.
 - Native C tests and TypeScript type checking.

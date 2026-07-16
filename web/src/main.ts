@@ -25,6 +25,8 @@ function viewSignature(state: ReturnType<GameSession['snapshot']>): string {
     roundLocked: state.roundLocked,
     hintUsed: state.hintUsed,
     dailyCompleted: state.dailyCompleted,
+    solverCards: state.solverCards,
+    solutions: state.solutions,
   })
 }
 
@@ -66,6 +68,16 @@ root.addEventListener('click', (event) => {
   if (action === 'hint') session.hint()
   if (action === 'next') session.next()
   if (action === 'submit') session.submit()
+  if (action === 'solve-all') session.solveAll()
+  render()
+})
+
+root.addEventListener('change', (event) => {
+  const target = event.target
+  if (!(target instanceof HTMLSelectElement)) return
+  const index = target.dataset.solverIndex
+  if (index === undefined) return
+  session.setSolverCard(Number(index), Number(target.value))
   render()
 })
 

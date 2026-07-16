@@ -1,4 +1,4 @@
-export type GameMode = 'classic' | 'daily' | 'reverse' | 'survival'
+export type GameMode = 'classic' | 'daily' | 'reverse' | 'survival' | 'solver'
 
 export interface Puzzle {
   cards: readonly [number, number, number, number]
@@ -22,6 +22,7 @@ export interface GameEngine {
   readonly implementation: 'wasm' | 'typescript'
   puzzle(seed: number): Puzzle
   solution(cards: readonly number[]): string
+  allSolutions(cards: readonly number[]): string[]
   validate(cards: readonly number[], expression: string): ValidationResult
   reverse(seed: number): ReversePuzzle
 }
@@ -48,4 +49,7 @@ export interface SessionState {
   roundLocked: boolean
   hintUsed: boolean
   dailyCompleted: boolean
+  solverCards: [number, number, number, number]
+  solutions: string[]
+  solutionsTruncated: boolean
 }

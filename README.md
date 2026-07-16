@@ -8,6 +8,7 @@
 - 每日挑战：通过固定日期种子保证同一天题目一致。
 - 反向 24 点：给出三个数字，填写任意一个可以补成 24 的数字。
 - 限时生存：初始 60 秒，答对加时、答错与提示扣时。
+- 全部解法：自由选择四个 `1～13` 的数字，列出所有本质不同的表达式。
 - 精确有理数计算：避免浮点误差。
 - C 原生测试和 TypeScript 类型检查。
 - WASM 缺失时的 TypeScript 开发引擎，方便首次启动项目。
@@ -21,6 +22,7 @@
 │  ├─ include/game24.h       # 稳定的公共 C API
 │  ├─ src/
 │  │  ├─ solver.c            # DFS 求解器
+│  │  ├─ all_solutions.c     # 全解枚举与规范化去重
 │  │  ├─ expression.c        # 表达式解析与校验
 │  │  ├─ generator.c         # 固定 PRNG、题库和反向题
 │  │  └─ wasm_api.c          # 极薄的 WASM 导出层
@@ -104,6 +106,19 @@ pnpm build        # 构建 WASM（可跳过）和前端
 ```
 
 ## 核心设计说明
+
+### 全部解法枚举器
+
+“全部解法”模式参考 `legacy/24real.c`，但改为独立、可重复调用的核心模块。表达式树会把减法统一为带符号的加法、把除法统一为乘倒数，并将同级加法或乘法节点展平排序，因此能够消除交换律和结合律造成的重复，例如 `(a+b)+c` 与 `a+(c+b)` 只保留一个结果。
+
+枚举器使用固定内存池，没有逐节点 `malloc` 和泄漏。原生分析工具穷举了 `1≤a≤b≤c≤d≤13` 的全部 1820 个组合：最大解法数为 22，对应 `1,1,11,13`，当前 64 条容量没有发生截断。
+
+命令行重新验证容量：
+
+```powershell
+gcc -std=c11 -O2 -Icore/include core/src/solver.c core/src/all_solutions.c core/src/expression.c core/src/generator.c core/tools/analyze_all_solutions.c -o core/build/analyze_all_solutions.exe
+.\core\build\analyze_all_solutions.exe
+```
 
 ### 每日挑战
 

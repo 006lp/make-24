@@ -3,6 +3,7 @@ const paths: Record<string, string> = {
   daily: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
   reverse: '<path d="m9 14-4-4 4-4"/><path d="M5 10h9a5 5 0 0 1 5 5v3"/>',
   survival: '<circle cx="12" cy="13" r="8"/><path d="M12 9v5l3 2M9 2h6"/>',
+  solver: '<path d="M4 5h16M4 12h16M4 19h16"/><path d="M8 2v6M16 9v6M10 16v6"/>',
   backspace: '<path d="m10 8 4 4-4 4M14 8l-4 8"/><path d="M21 5H9l-6 7 6 7h12z"/>',
 }
 

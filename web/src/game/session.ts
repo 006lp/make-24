@@ -8,6 +8,7 @@ const MODE_SALTS: Record<GameMode, number> = {
   daily: 0,
   reverse: 0x2468ace0,
   survival: 0x6a09e667,
+  solver: 0x510e527f,
 }
 
 export class GameSession {
@@ -21,6 +22,7 @@ export class GameSession {
       daily: seedFromDate(new Date()),
       reverse: mixSeed(now + MODE_SALTS.reverse),
       survival: mixSeed(now + MODE_SALTS.survival),
+      solver: mixSeed(now + MODE_SALTS.solver),
     }
     this.state = this.createState(mode)
   }
@@ -48,6 +50,10 @@ export class GameSession {
     if (this.state.dailyCompleted) return
     this.state.started = true
     this.state.startedAt = performance.now()
+    if (mode === 'solver') {
+      this.state.message = '选择四个数字，然后生成所有本质不同的解法'
+      return
+    }
     this.state.puzzle = this.createPuzzle(mode, true)
     this.state.message = mode === 'reverse' ? '选择一个能让这组数字得到 24 的数字' : '点击数字牌和运算符组成表达式'
     if (mode === 'survival') this.state.deadline = performance.now() + SURVIVAL_START_MS
@@ -71,6 +77,24 @@ export class GameSession {
     if (!this.canInput() || this.state.mode !== 'reverse' || value < 1 || value > 13) return
     this.state.inputTokens = [{ text: String(value) }]
     this.syncExpression()
+  }
+
+  setSolverCard(index: number, value: number): void {
+    if (this.state.mode !== 'solver' || !this.state.started) return
+    if (index < 0 || index >= 4 || value < 1 || value > 13) return
+    this.state.solverCards[index] = value
+    this.state.solutions = []
+    this.state.solutionsTruncated = false
+    this.state.message = '数字已更新，点击“生成所有解”开始计算'
+  }
+
+  solveAll(): void {
+    if (this.state.mode !== 'solver' || !this.state.started) return
+    this.state.solutions = this.engine.allSolutions(this.state.solverCards)
+    this.state.solutionsTruncated = false
+    this.state.message = this.state.solutions.length > 0
+      ? `找到 ${this.state.solutions.length} 个本质不同的解法`
+      : '这四个数字无法得到 24'
   }
 
   backspace(): void {
@@ -146,6 +170,9 @@ export class GameSession {
       roundLocked: false,
       hintUsed: false,
       dailyCompleted: Boolean(dailyRecord),
+      solverCards: [1, 3, 4, 6],
+      solutions: [],
+      solutionsTruncated: false,
     }
   }
 
