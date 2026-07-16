@@ -51,6 +51,11 @@ button.number-card:hover { background: #e0e7ff; border-color: #4f46e5; }
 .start-panel strong { font-family: 'Crimson Pro', serif; font-size: clamp(2rem, 6vw, 3rem); }
 .start-panel p { max-width: 480px; margin: 0; color: #475569; }
 .start-button { margin-top: 14px; min-width: 150px; }
+.result-panel { min-height: 390px; padding: 42px 20px; display: grid; place-items: center; align-content: center; gap: 8px; text-align: center; }
+.result-kicker { color: #dc2626; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.result-panel > strong { font-family: 'Crimson Pro', serif; font-size: clamp(3rem, 10vw, 5.5rem); color: #1e1b4b; line-height: 1; }
+.result-panel p { margin: 12px 0 0; color: #64748b; }
+.result-panel output { margin-bottom: 20px; color: #f97316; font-family: 'Crimson Pro', serif; font-size: clamp(3rem, 12vw, 6rem); font-weight: 700; line-height: 1; }
 .message { min-height: 24px; margin: 18px 0; color: #475569; text-align: center; }
 .message.success { color: #047857; font-weight: 700; }
 .actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }

@@ -32,8 +32,7 @@ export class GameSession {
     if (this.state.started && this.state.mode === 'survival' && this.state.deadline !== null && !this.state.finished) {
       this.state.remainingMs = Math.max(0, this.state.deadline - performance.now())
       if (this.state.remainingMs === 0) {
-        this.state.finished = true
-        this.state.message = `时间到！最终得分 ${this.state.score}`
+        this.finishSurvival()
       }
     }
     return this.state
@@ -179,8 +178,15 @@ export class GameSession {
     this.state.roundLocked = true
     this.state.score += this.state.mode === 'survival' ? 100 + this.state.streak * 10 : 1
     this.state.streak += 1
-    this.state.message = this.state.mode === 'reverse' ? '正确，这个数字可以补成 24！' : '正确！漂亮的解法'
-    if (this.state.mode === 'survival') this.adjustDeadline(this.state.streak % 5 === 0 ? 8_000 : 5_000)
+    if (this.state.mode === 'survival') {
+      const requestedBonus = this.state.streak % 5 === 0 ? 8_000 : 5_000
+      const appliedBonus = this.adjustDeadline(requestedBonus)
+      this.state.message = appliedBonus < requestedBonus
+        ? `正确！时间 +${(appliedBonus / 1000).toFixed(1)} 秒，已达到 90 秒上限`
+        : `正确！时间 +${(appliedBonus / 1000).toFixed(1)} 秒`
+    } else {
+      this.state.message = this.state.mode === 'reverse' ? '正确，这个数字可以补成 24！' : '正确！漂亮的解法'
+    }
     if (this.state.mode === 'daily') {
       if (this.state.startedAt !== null) this.state.elapsedMs = performance.now() - this.state.startedAt
       this.state.finished = true
@@ -200,10 +206,23 @@ export class GameSession {
     if (this.state.mode === 'survival') this.adjustDeadline(-5_000)
   }
 
-  private adjustDeadline(delta: number): void {
-    if (this.state.deadline === null) return
+  private adjustDeadline(delta: number): number {
+    if (this.state.deadline === null) return 0
     const now = performance.now()
-    this.state.deadline = Math.min(now + 90_000, this.state.deadline + delta)
+    const currentRemaining = Math.max(0, this.state.deadline - now)
+    const nextRemaining = Math.min(90_000, Math.max(0, currentRemaining + delta))
+    this.state.deadline = now + nextRemaining
+    this.state.remainingMs = nextRemaining
+    if (nextRemaining === 0 && this.state.mode === 'survival') this.finishSurvival()
+    return nextRemaining - currentRemaining
+  }
+
+  private finishSurvival(): void {
+    this.state.remainingMs = 0
+    this.state.deadline = null
+    this.state.finished = true
+    this.state.roundLocked = true
+    this.state.message = `时间到！最终得分 ${this.state.score}`
   }
 
   private dailyStorageKey(): string {

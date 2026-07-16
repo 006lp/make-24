@@ -39,7 +39,15 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
                 ? `<div><span>用时</span><strong data-clock="daily">${dailySeconds}s</strong></div>`
                 : `<div><span>连胜</span><strong>${state.streak}</strong></div>`}
           </div>
-          ${state.started ? `
+          ${state.mode === 'survival' && state.finished ? `
+            <div class="result-panel" role="status">
+              <span class="result-kicker">挑战结束</span>
+              <strong>时间到</strong>
+              <p>本次最终得分</p>
+              <output>${state.score}</output>
+              <button class="button primary" data-action="start">再来一局</button>
+            </div>
+          ` : state.started ? `
             <div class="cards" aria-label="当前数字">
               ${cards.map((card, index) => reverse
                 ? `<div class="number-card static">${card}</div>`
@@ -61,8 +69,8 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
               <button class="button primary start-button" data-action="start" ${state.dailyCompleted ? 'disabled' : ''}>${state.dailyCompleted ? '今日已完成' : '开始游戏'}</button>
             </div>
           `}
-          <p class="message ${state.message.includes('正确') ? 'success' : ''}">${state.message}</p>
-          ${state.started ? `<div class="actions">
+          ${state.mode === 'survival' && state.finished ? '' : `<p class="message ${state.message.includes('正确') ? 'success' : ''}">${state.message}</p>`}
+          ${state.started && !(state.mode === 'survival' && state.finished) ? `<div class="actions">
             <button class="button secondary" data-action="hint" ${!interactive || state.mode === 'daily' || (state.mode === 'survival' && state.hintUsed) ? 'disabled' : ''}>${state.mode === 'survival' && state.hintUsed ? '本题已提示' : '查看提示'}</button>
             <button class="button secondary" data-action="next" ${!interactive || state.mode === 'daily' ? 'disabled' : ''}>换一题</button>
             ${state.finished
