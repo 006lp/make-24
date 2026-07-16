@@ -10,6 +10,7 @@ Make 24 is a browser puzzle game with a reusable C rules engine compiled to WebA
 - Native C tests and TypeScript type checking.
 - A TypeScript development engine when Emscripten is not installed yet.
 - Structured button-only input with single-use cards and atomic deletion for two-digit values.
+- A persistent once-per-day stopwatch challenge and table-backed reverse puzzle lookup.
 
 ## Quick start
 

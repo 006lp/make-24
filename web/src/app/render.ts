@@ -12,7 +12,8 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
   const reverse = 'answerMask' in state.puzzle
   const cards = state.puzzle.cards
   const time = Math.ceil(state.remainingMs / 1000)
-  const interactive = state.started && !state.finished
+  const dailySeconds = (state.elapsedMs / 1000).toFixed(1)
+  const interactive = state.started && !state.finished && !state.roundLocked
   const usedCards = new Set(state.inputTokens.flatMap((token) => token.cardIndex === undefined ? [] : [token.cardIndex]))
   return `
     <div class="page-shell">
@@ -32,7 +33,11 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
         <section class="game-card" aria-live="polite">
           <div class="game-meta">
             <div><span>得分</span><strong>${state.score}</strong></div>
-            ${state.mode === 'survival' ? `<div class="timer ${time <= 10 ? 'urgent' : ''}"><span>剩余</span><strong>${time}s</strong></div>` : `<div><span>连胜</span><strong>${state.streak}</strong></div>`}
+            ${state.mode === 'survival'
+              ? `<div class="timer ${time <= 10 ? 'urgent' : ''}"><span>剩余</span><strong>${time}s</strong></div>`
+              : state.mode === 'daily'
+                ? `<div><span>用时</span><strong>${dailySeconds}s</strong></div>`
+                : `<div><span>连胜</span><strong>${state.streak}</strong></div>`}
           </div>
           ${state.started ? `
             <div class="cards" aria-label="当前数字">
@@ -53,14 +58,16 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
             <div class="start-panel">
               <strong>${modeTitle(state.mode)}</strong>
               <p>${modeInstructions(state.mode)}</p>
-              <button class="button primary start-button" data-action="start">开始游戏</button>
+              <button class="button primary start-button" data-action="start" ${state.dailyCompleted ? 'disabled' : ''}>${state.dailyCompleted ? '今日已完成' : '开始游戏'}</button>
             </div>
           `}
           <p class="message ${state.message.includes('正确') ? 'success' : ''}">${state.message}</p>
           ${state.started ? `<div class="actions">
             <button class="button secondary" data-action="hint" ${!interactive ? 'disabled' : ''}>查看提示</button>
             <button class="button secondary" data-action="next" ${!interactive || state.mode === 'daily' ? 'disabled' : ''}>换一题</button>
-            ${state.finished ? '<button class="button primary" data-action="start">重新开始</button>' : `<button class="button primary" data-action="submit" ${state.expression.length === 0 ? 'disabled' : ''}>提交答案</button>`}
+            ${state.finished
+              ? state.mode === 'daily' ? '<button class="button primary" disabled>明日再来</button>' : '<button class="button primary" data-action="start">重新开始</button>'
+              : `<button class="button primary" data-action="submit" ${state.expression.length === 0 || state.roundLocked ? 'disabled' : ''}>提交答案</button>`}
           </div>` : ''}
         </section>
       </main>

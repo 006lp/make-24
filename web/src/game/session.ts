@@ -2,6 +2,7 @@ import { mixSeed, seedFromDate } from './random'
 import { ValidationResult, type GameEngine, type GameMode, type SessionState } from './types'
 
 const SURVIVAL_START_MS = 60_000
+const DAILY_STORAGE_PREFIX = 'make24.daily.'
 const MODE_SALTS: Record<GameMode, number> = {
   classic: 0x13579bdf,
   daily: 0,
@@ -25,6 +26,9 @@ export class GameSession {
   }
 
   snapshot(): Readonly<SessionState> {
+    if (this.state.started && this.state.mode === 'daily' && this.state.startedAt !== null && !this.state.finished) {
+      this.state.elapsedMs = performance.now() - this.state.startedAt
+    }
     if (this.state.started && this.state.mode === 'survival' && this.state.deadline !== null && !this.state.finished) {
       this.state.remainingMs = Math.max(0, this.state.deadline - performance.now())
       if (this.state.remainingMs === 0) {
@@ -42,7 +46,9 @@ export class GameSession {
   start(): void {
     const mode = this.state.mode
     this.state = this.createState(mode)
+    if (this.state.dailyCompleted) return
     this.state.started = true
+    this.state.startedAt = performance.now()
     this.state.puzzle = this.createPuzzle(mode, true)
     this.state.message = mode === 'reverse' ? '选择一个能让这组数字得到 24 的数字' : '点击数字牌和运算符组成表达式'
     if (mode === 'survival') this.state.deadline = performance.now() + SURVIVAL_START_MS
@@ -114,22 +120,28 @@ export class GameSession {
     if (!this.state.started || this.state.mode === 'daily') return
     this.state.puzzle = this.createPuzzle(this.state.mode, true)
     this.resetInput()
+    this.state.roundLocked = false
     this.state.message = '新题目已准备好'
   }
 
   private createState(mode: GameMode): SessionState {
+    const dailyRecord = mode === 'daily' ? this.readDailyRecord() : null
     return {
       mode,
       puzzle: this.createPuzzle(mode, false),
       inputTokens: [],
       expression: '',
-      message: mode === 'daily' ? '每日挑战每天固定，点击开始后查看题目' : '点击开始进入本模式',
-      score: 0,
+      message: dailyRecord ? `今日挑战已完成，用时 ${(dailyRecord.elapsedMs / 1000).toFixed(1)} 秒` : mode === 'daily' ? '每日挑战每天固定，点击开始后查看题目' : '点击开始进入本模式',
+      score: dailyRecord ? 1 : 0,
       streak: 0,
       remainingMs: mode === 'survival' ? SURVIVAL_START_MS : 0,
+      elapsedMs: dailyRecord?.elapsedMs ?? 0,
       deadline: null,
+      startedAt: null,
       started: false,
-      finished: false,
+      finished: Boolean(dailyRecord),
+      roundLocked: false,
+      dailyCompleted: Boolean(dailyRecord),
     }
   }
 
@@ -141,7 +153,7 @@ export class GameSession {
   }
 
   private canInput(): boolean {
-    return this.state.started && !this.state.finished
+    return this.state.started && !this.state.finished && !this.state.roundLocked
   }
 
   private syncExpression(): void {
@@ -159,11 +171,17 @@ export class GameSession {
       this.penalize()
       return
     }
+    this.state.roundLocked = true
     this.state.score += this.state.mode === 'survival' ? 100 + this.state.streak * 10 : 1
     this.state.streak += 1
     this.state.message = this.state.mode === 'reverse' ? '正确，这个数字可以补成 24！' : '正确！漂亮的解法'
     if (this.state.mode === 'survival') this.adjustDeadline(this.state.streak % 5 === 0 ? 8_000 : 5_000)
-    if (this.state.mode === 'daily') this.state.finished = true
+    if (this.state.mode === 'daily') {
+      if (this.state.startedAt !== null) this.state.elapsedMs = performance.now() - this.state.startedAt
+      this.state.finished = true
+      this.state.dailyCompleted = true
+      this.writeDailyRecord(this.state.elapsedMs)
+    }
     else {
       const completedMode = this.state.mode
       window.setTimeout(() => {
@@ -181,5 +199,31 @@ export class GameSession {
     if (this.state.deadline === null) return
     const now = performance.now()
     this.state.deadline = Math.min(now + 90_000, this.state.deadline + delta)
+  }
+
+  private dailyStorageKey(): string {
+    const date = new Date()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${DAILY_STORAGE_PREFIX}${date.getFullYear()}-${month}-${day}`
+  }
+
+  private readDailyRecord(): { elapsedMs: number } | null {
+    try {
+      const value = window.localStorage.getItem(this.dailyStorageKey())
+      if (!value) return null
+      const record = JSON.parse(value) as { elapsedMs?: unknown }
+      return typeof record.elapsedMs === 'number' && record.elapsedMs >= 0 ? { elapsedMs: record.elapsedMs } : null
+    } catch {
+      return null
+    }
+  }
+
+  private writeDailyRecord(elapsedMs: number): void {
+    try {
+      window.localStorage.setItem(this.dailyStorageKey(), JSON.stringify({ elapsedMs, completedAt: new Date().toISOString() }))
+    } catch {
+      // Storage can be unavailable in privacy mode; the in-memory lock still applies.
+    }
   }
 }

@@ -22,3 +22,6 @@ All notable changes to this project are documented in this file.
 - Fix reverse-mode input being cleared immediately.
 - Start every mode explicitly and delay the survival timer until the start action.
 - Give classic, reverse, and survival modes independent random sequences.
+- Show a stopwatch for the daily challenge and persist the first completion until the local date changes.
+- Lock a solved reverse round immediately to prevent duplicate scoring and multiple queued puzzle changes.
+- Replace reverse-mode DFS checks with sorted binary searches over the 1362-entry solution table.

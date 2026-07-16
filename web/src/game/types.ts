@@ -40,7 +40,11 @@ export interface SessionState {
   score: number
   streak: number
   remainingMs: number
+  elapsedMs: number
   deadline: number | null
+  startedAt: number | null
   started: boolean
   finished: boolean
+  roundLocked: boolean
+  dailyCompleted: boolean
 }

@@ -73,19 +73,58 @@ int game24_generate_puzzle(uint32_t *state, Game24Puzzle *output)
     return 1;
 }
 
+static void sort_cards(int cards[GAME24_CARD_COUNT])
+{
+    int i;
+    for (i = 1; i < GAME24_CARD_COUNT; ++i) {
+        int value = cards[i];
+        int position = i;
+        while (position > 0 && cards[position - 1] > value) {
+            cards[position] = cards[position - 1];
+            --position;
+        }
+        cards[position] = value;
+    }
+}
+
+static int compare_combo(const int cards[GAME24_CARD_COUNT], Combo24 combo)
+{
+    const int values[GAME24_CARD_COUNT] = {combo.a, combo.b, combo.c, combo.d};
+    int i;
+    for (i = 0; i < GAME24_CARD_COUNT; ++i) {
+        if (cards[i] < values[i]) return -1;
+        if (cards[i] > values[i]) return 1;
+    }
+    return 0;
+}
+
+static int table_has_solution(int a, int b, int c, int d)
+{
+    int cards[GAME24_CARD_COUNT] = {a, b, c, d};
+    int low = 0;
+    int high = SOLVABLE_COMBOS_COUNT - 1;
+    sort_cards(cards);
+    while (low <= high) {
+        int middle = low + (high - low) / 2;
+        int comparison = compare_combo(cards, SOLVABLE_COMBOS[middle]);
+        if (comparison == 0) return 1;
+        if (comparison < 0) high = middle - 1;
+        else low = middle + 1;
+    }
+    return 0;
+}
+
 uint16_t game24_reverse_answer_mask(int a, int b, int c)
 {
     uint16_t mask = 0;
     int candidate;
-    int cards[GAME24_CARD_COUNT] = {a, b, c, 0};
     if (a < GAME24_MIN_CARD || a > GAME24_MAX_CARD ||
         b < GAME24_MIN_CARD || b > GAME24_MAX_CARD ||
         c < GAME24_MIN_CARD || c > GAME24_MAX_CARD) {
         return 0;
     }
     for (candidate = GAME24_MIN_CARD; candidate <= GAME24_MAX_CARD; ++candidate) {
-        cards[3] = candidate;
-        if (game24_has_solution(cards)) {
+        if (table_has_solution(a, b, c, candidate)) {
             mask |= (uint16_t)(1U << (candidate - 1));
         }
     }
