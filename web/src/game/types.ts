@@ -46,5 +46,6 @@ export interface SessionState {
   started: boolean
   finished: boolean
   roundLocked: boolean
+  hintUsed: boolean
   dailyCompleted: boolean
 }

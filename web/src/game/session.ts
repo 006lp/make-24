@@ -104,16 +104,19 @@ export class GameSession {
   }
 
   hint(): void {
-    if (!this.canInput()) return
+    if (!this.canInput() || this.state.mode === 'daily') return
+    if (this.state.mode === 'survival' && this.state.hintUsed) return
     const puzzle = this.state.puzzle
     if ('id' in puzzle) {
       this.state.message = `提示：${this.engine.solution(puzzle.cards)} = 24`
-      if (this.state.mode === 'survival') this.adjustDeadline(-8_000)
     } else {
       const answers = Array.from({ length: 13 }, (_, index) => index + 1)
         .filter((value) => puzzle.answerMask & (1 << (value - 1)))
       this.state.message = `可行数字：${answers.join('、')}`
     }
+    this.state.streak = 0
+    this.state.hintUsed = true
+    if (this.state.mode === 'survival') this.adjustDeadline(-8_000)
   }
 
   next(): void {
@@ -121,6 +124,7 @@ export class GameSession {
     this.state.puzzle = this.createPuzzle(this.state.mode, true)
     this.resetInput()
     this.state.roundLocked = false
+    this.state.hintUsed = false
     this.state.message = '新题目已准备好'
   }
 
@@ -141,6 +145,7 @@ export class GameSession {
       started: false,
       finished: Boolean(dailyRecord),
       roundLocked: false,
+      hintUsed: false,
       dailyCompleted: Boolean(dailyRecord),
     }
   }

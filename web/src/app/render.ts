@@ -63,7 +63,7 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
           `}
           <p class="message ${state.message.includes('正确') ? 'success' : ''}">${state.message}</p>
           ${state.started ? `<div class="actions">
-            <button class="button secondary" data-action="hint" ${!interactive ? 'disabled' : ''}>查看提示</button>
+            <button class="button secondary" data-action="hint" ${!interactive || state.mode === 'daily' || (state.mode === 'survival' && state.hintUsed) ? 'disabled' : ''}>${state.mode === 'survival' && state.hintUsed ? '本题已提示' : '查看提示'}</button>
             <button class="button secondary" data-action="next" ${!interactive || state.mode === 'daily' ? 'disabled' : ''}>换一题</button>
             ${state.finished
               ? state.mode === 'daily' ? '<button class="button primary" disabled>明日再来</button>' : '<button class="button primary" data-action="start">重新开始</button>'

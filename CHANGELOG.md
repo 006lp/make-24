@@ -25,3 +25,5 @@ All notable changes to this project are documented in this file.
 - Show a stopwatch for the daily challenge and persist the first completion until the local date changes.
 - Lock a solved reverse round immediately to prevent duplicate scoring and multiple queued puzzle changes.
 - Replace reverse-mode DFS checks with sorted binary searches over the 1362-entry solution table.
+- Disable hints in the daily challenge.
+- Allow only one time penalty for a survival hint per puzzle and reset the streak whenever a hint is used.
