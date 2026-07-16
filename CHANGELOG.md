@@ -1,34 +1,59 @@
-# Changelog
+# 更新日志
 
-All notable changes to this project are documented in this file.
+本文件记录 Make 24 的重要功能、修复和工程变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本遵循语义化版本约定。
 
 ## [0.1.0] - 2026-07-16
 
-### Added
+### 新增
 
-- Decoupled C core with solver, exact expression validation, deterministic generator, reverse-mode answer mask, and WASM exports.
-- Native C test suite covering solvable and impossible puzzles, validation, deterministic generation, and reverse answers.
-- pnpm workspace with a Vite and strict TypeScript frontend.
-- Classic, daily challenge, reverse 24, and timed survival game sessions.
-- Responsive accessible UI with keyboard focus states and reduced-motion support.
-- Emscripten build script and a TypeScript development fallback.
-- Chinese and English project documentation.
-- A dedicated all-solutions C enumerator based on normalized expression trees, fixed-pool allocation, and associative/commutative deduplication.
-- WASM APIs and a frontend solver mode for selecting four values and displaying every distinct solution.
-- An exhaustive 1820-combination analyzer proving the 64-result capacity is sufficient; the observed maximum is 22 solutions.
+- 建立解耦的 C 核心，包含单解 DFS、精确有理数计算、表达式验证、确定性题目生成和 WASM 导出。
+- 加入 1362 条已知有解无序组合题库，覆盖 `1≤a≤b≤c≤d≤13`。
+- 建立 pnpm workspace、Vite 和严格 TypeScript 前端工程。
+- 实现经典模式、每日挑战、反向 24 点和限时生存模式。
+- 实现“全部解法”工具，允许用户选择四个数字并枚举所有本质不同表达式。
+- 实现表达式树规范化，将减法统一为带符号加法、除法统一为乘倒数，并消除结合律和交换律重复。
+- 使用固定内存池实现全解枚举，避免旧版逐节点动态分配造成的泄漏风险。
+- 新增 WASM 全解接口和前端解法列表。
+- 新增原生 C 测试，覆盖求解、验证、确定性生成、反向答案和全解结果。
+- 新增全组合分析工具，穷举全部 1820 个无序四数组合。
+- 确认当前规则下最大解法数为 22，对应 `1,1,11,13`；64 条结果容量无截断。
+- 实现响应式界面、键盘焦点样式和 `prefers-reduced-motion` 支持。
+- 实现 TypeScript 开发引擎，在缺少 WASM 时提供可运行的降级体验。
+- 增加中文与英文项目文档。
+- 增加 AGPL-3.0 许可证文件、徽章和中英文许可证说明。
+- 将 1362 条题库迁移到 `core/generated/table24.h`，并加入可复现生成工具 `core/tools/generate_table.c`。
 
-### Fixed
+### 优化
 
-- Load the Emscripten glue code as a public runtime script instead of importing it as a Vite source module.
-- Prevent direct keyboard editing and model expression input as reusable card/operator tokens.
-- Delete two-digit cards atomically and restore a card after its token is removed.
-- Fix reverse-mode input being cleared immediately.
-- Start every mode explicitly and delay the survival timer until the start action.
-- Give classic, reverse, and survival modes independent random sequences.
-- Show a stopwatch for the daily challenge and persist the first completion until the local date changes.
-- Lock a solved reverse round immediately to prevent duplicate scoring and multiple queued puzzle changes.
-- Replace reverse-mode DFS checks with sorted binary searches over the 1362-entry solution table.
-- Disable hints in the daily challenge.
-- Allow only one time penalty for a survival hint per puzzle and reset the streak whenever a hint is used.
-- Update timer text in place instead of rebuilding the entire interface on every tick, preventing hover flicker and missed clicks.
-- Apply survival time changes immediately, show the awarded seconds in the success message, and replace the puzzle with a prominent game-over panel when time expires.
+- 使用固定的整数混合函数和 xorshift32 替代平台实现相关的 `rand()` 序列。
+- 反向模式将四个数字排序后在 1362 条题库中二分查找，不再对 13 个候选重复运行 DFS。
+- 计时器改为基于 `performance.now()` 和截止时间计算，避免定时器漂移。
+- 计时刷新只更新文本和紧急状态，不再周期性重建整个 DOM。
+- 数字输入改为带牌索引的结构化 token，重复数字也能准确追踪。
+- 两位数牌作为完整 token 删除，不会从 `13` 错误退格成 `1`。
+- 各非每日模式使用独立随机序列，避免切换模式后出现相同首题。
+- 移除核心代码对本地 `legacy/` 目录的依赖，使干净检出可以直接编译和生成题库。
+
+### 修复
+
+- 修复从 Vite `public` 目录动态导入 Emscripten 胶水模块导致的开发服务器错误。
+- 改为普通脚本方式加载 Emscripten 模块工厂，并从同目录加载 WASM。
+- 禁止通过键盘直接编辑游戏表达式，确保只能使用当前题目的数字牌。
+- 修复数字牌能够重复点击和重复使用的问题。
+- 修复删除数字后牌面无法正确恢复的问题。
+- 修复反向模式选择答案后立即被清空的问题。
+- 修复反向模式答对后连续提交可以重复加分并跳过多道题的问题。
+- 答对后立即锁定当前回合，避免重复提交和重复创建自动切题任务。
+- 为所有模式加入明确的开始状态；生存倒计时仅在点击开始后启动。
+- 每日挑战改为正计时秒表，并在首次成功后锁定至本地日期变化。
+- 每日挑战禁止查看提示。
+- 生存模式每题最多使用一次提示，提示与答错都会中断连胜。
+- 修复生存模式加时反馈不明显的问题，答对后立即更新剩余时间并显示实际奖励。
+- 修复时间归零后仍显示旧题目的问题，改为独立结束面板和最终得分展示。
+- 修复计时刷新导致按钮悬停边框闪烁和点击丢失的问题。
+
+### 文档
+
+- 补充环境要求、Emscripten 安装、WASM 构建、项目结构、算法说明和故障排查。
+- 补充全部解法容量分析、C API、测试范围和生产构建说明。
+- 将更新日志统一为中文。

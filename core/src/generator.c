@@ -1,5 +1,5 @@
 #include "game24.h"
-#include "../../legacy/table24.h"
+#include "../generated/table24.h"
 
 static uint32_t mix_seed(uint32_t value)
 {
