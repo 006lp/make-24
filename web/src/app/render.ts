@@ -12,6 +12,8 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
   const reverse = 'answerMask' in state.puzzle
   const cards = state.puzzle.cards
   const time = Math.ceil(state.remainingMs / 1000)
+  const interactive = state.started && !state.finished
+  const usedCards = new Set(state.inputTokens.flatMap((token) => token.cardIndex === undefined ? [] : [token.cardIndex]))
   return `
     <div class="page-shell">
       <header class="topbar">
@@ -32,26 +34,52 @@ export function renderApp(state: Readonly<SessionState>, implementation: string)
             <div><span>得分</span><strong>${state.score}</strong></div>
             ${state.mode === 'survival' ? `<div class="timer ${time <= 10 ? 'urgent' : ''}"><span>剩余</span><strong>${time}s</strong></div>` : `<div><span>连胜</span><strong>${state.streak}</strong></div>`}
           </div>
-          <div class="cards" aria-label="当前数字">
-            ${cards.map((card) => `<div class="number-card">${card}</div>`).join('')}
-            ${reverse ? '<div class="number-card missing">?</div>' : ''}
-          </div>
-          <label class="expression-label" for="expression">${reverse ? '填写 1 至 13 的数字' : '你的表达式'}</label>
-          <div class="expression-row">
-            <input id="expression" value="${escapeHtml(state.expression)}" inputmode="${reverse ? 'numeric' : 'text'}" autocomplete="off" placeholder="${reverse ? '例如：6' : '例如：6/(1-3/4)'}" ${state.finished ? 'disabled' : ''} />
-            <button class="icon-button" data-action="backspace" aria-label="删除最后一个字符">${icon('backspace')}</button>
-          </div>
-          ${reverse ? '' : `<div class="keypad" aria-label="表达式快捷键">${[...cards.map(String), '+', '-', '*', '/', '(', ')'].map((token) => `<button data-token="${token}">${token}</button>`).join('')}</div>`}
+          ${state.started ? `
+            <div class="cards" aria-label="当前数字">
+              ${cards.map((card, index) => reverse
+                ? `<div class="number-card static">${card}</div>`
+                : `<button class="number-card ${usedCards.has(index) ? 'used' : ''}" data-card-index="${index}" ${usedCards.has(index) || !interactive ? 'disabled' : ''} aria-label="使用数字 ${card}">${card}</button>`).join('')}
+              ${reverse ? '<div class="number-card missing">?</div>' : ''}
+            </div>
+            <label class="expression-label" for="expression">${reverse ? '选择 1 至 13 的数字' : '你的表达式'}</label>
+            <div class="expression-row">
+              <input id="expression" value="${escapeHtml(state.expression)}" readonly tabindex="-1" placeholder="${reverse ? '请点击下方数字' : '请点击数字牌与运算符'}" />
+              <button class="icon-button" data-action="backspace" aria-label="删除上一个输入" ${!interactive || state.inputTokens.length === 0 ? 'disabled' : ''}>${icon('backspace')}</button>
+            </div>
+            ${reverse
+              ? `<div class="candidate-grid" aria-label="候选数字">${Array.from({ length: 13 }, (_, index) => index + 1).map((value) => `<button data-candidate="${value}" class="${state.expression === String(value) ? 'selected' : ''}" ${!interactive ? 'disabled' : ''}>${value}</button>`).join('')}</div>`
+              : `<div class="keypad" aria-label="运算符快捷键">${['+', '-', '*', '/', '(', ')'].map((operator) => `<button data-operator="${operator}" ${!interactive ? 'disabled' : ''}>${operator}</button>`).join('')}</div>`}
+          ` : `
+            <div class="start-panel">
+              <strong>${modeTitle(state.mode)}</strong>
+              <p>${modeInstructions(state.mode)}</p>
+              <button class="button primary start-button" data-action="start">开始游戏</button>
+            </div>
+          `}
           <p class="message ${state.message.includes('正确') ? 'success' : ''}">${state.message}</p>
-          <div class="actions">
-            <button class="button secondary" data-action="hint">查看提示</button>
-            <button class="button secondary" data-action="next">换一题</button>
-            <button class="button primary" data-action="submit" ${state.finished ? 'disabled' : ''}>提交答案</button>
-          </div>
+          ${state.started ? `<div class="actions">
+            <button class="button secondary" data-action="hint" ${!interactive ? 'disabled' : ''}>查看提示</button>
+            <button class="button secondary" data-action="next" ${!interactive || state.mode === 'daily' ? 'disabled' : ''}>换一题</button>
+            ${state.finished ? '<button class="button primary" data-action="start">重新开始</button>' : `<button class="button primary" data-action="submit" ${state.expression.length === 0 ? 'disabled' : ''}>提交答案</button>`}
+          </div>` : ''}
         </section>
       </main>
       <footer>精确分数运算 · 确定性每日挑战 · 本地优先</footer>
     </div>`
+}
+
+function modeTitle(mode: GameMode): string {
+  return modes.find((item) => item.id === mode)?.label ?? '24 点'
+}
+
+function modeInstructions(mode: GameMode): string {
+  const instructions: Record<GameMode, string> = {
+    classic: '点击开始后显示题目。每张数字牌只能使用一次，删除后会重新出现。',
+    daily: '每天只有一道固定题目，完成后记录今日成绩。',
+    reverse: '给出三张牌，从 1 至 13 中选择一个可以补成 24 的数字。',
+    survival: '初始 60 秒，答对加时、答错扣时，倒计时从点击开始时启动。',
+  }
+  return instructions[mode]
 }
 
 function escapeHtml(value: string): string {

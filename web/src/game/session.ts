@@ -2,17 +2,30 @@ import { mixSeed, seedFromDate } from './random'
 import { ValidationResult, type GameEngine, type GameMode, type SessionState } from './types'
 
 const SURVIVAL_START_MS = 60_000
+const MODE_SALTS: Record<GameMode, number> = {
+  classic: 0x13579bdf,
+  daily: 0,
+  reverse: 0x2468ace0,
+  survival: 0x6a09e667,
+}
 
 export class GameSession {
-  private seed = mixSeed(Date.now())
+  private readonly seeds: Record<GameMode, number>
   private state: SessionState
 
   constructor(private readonly engine: GameEngine, mode: GameMode = 'classic') {
+    const now = Date.now()
+    this.seeds = {
+      classic: mixSeed(now + MODE_SALTS.classic),
+      daily: seedFromDate(new Date()),
+      reverse: mixSeed(now + MODE_SALTS.reverse),
+      survival: mixSeed(now + MODE_SALTS.survival),
+    }
     this.state = this.createState(mode)
   }
 
   snapshot(): Readonly<SessionState> {
-    if (this.state.mode === 'survival' && this.state.deadline !== null && !this.state.finished) {
+    if (this.state.started && this.state.mode === 'survival' && this.state.deadline !== null && !this.state.finished) {
       this.state.remainingMs = Math.max(0, this.state.deadline - performance.now())
       if (this.state.remainingMs === 0) {
         this.state.finished = true
@@ -26,24 +39,47 @@ export class GameSession {
     this.state = this.createState(mode)
   }
 
-  append(token: string): void {
-    if (!this.state.finished && this.state.mode !== 'reverse') this.state.expression += token
+  start(): void {
+    const mode = this.state.mode
+    this.state = this.createState(mode)
+    this.state.started = true
+    this.state.puzzle = this.createPuzzle(mode, true)
+    this.state.message = mode === 'reverse' ? '选择一个能让这组数字得到 24 的数字' : '点击数字牌和运算符组成表达式'
+    if (mode === 'survival') this.state.deadline = performance.now() + SURVIVAL_START_MS
+  }
+
+  appendCard(cardIndex: number): void {
+    if (!this.canInput() || this.state.mode === 'reverse' || !('id' in this.state.puzzle)) return
+    if (cardIndex < 0 || cardIndex >= this.state.puzzle.cards.length) return
+    if (this.state.inputTokens.some((token) => token.cardIndex === cardIndex)) return
+    this.state.inputTokens.push({ text: String(this.state.puzzle.cards[cardIndex]), cardIndex })
+    this.syncExpression()
+  }
+
+  appendOperator(operator: string): void {
+    if (!this.canInput() || this.state.mode === 'reverse' || !['+', '-', '*', '/', '(', ')'].includes(operator)) return
+    this.state.inputTokens.push({ text: operator })
+    this.syncExpression()
+  }
+
+  selectReverse(value: number): void {
+    if (!this.canInput() || this.state.mode !== 'reverse' || value < 1 || value > 13) return
+    this.state.inputTokens = [{ text: String(value) }]
+    this.syncExpression()
   }
 
   backspace(): void {
-    this.state.expression = this.state.expression.slice(0, -1)
-  }
-
-  clear(): void {
-    this.state.expression = ''
+    if (!this.canInput()) return
+    this.state.inputTokens.pop()
+    this.syncExpression()
   }
 
   submit(): void {
-    if (this.state.finished) return
+    if (!this.canInput() || this.state.expression.length === 0) return
     if (this.state.mode === 'reverse') {
       const answer = Number(this.state.expression)
       const mask = 'answerMask' in this.state.puzzle ? this.state.puzzle.answerMask : 0
-      this.handleResult(Number.isInteger(answer) && answer >= 1 && answer <= 13 && Boolean(mask & (1 << (answer - 1))))
+      this.handleResult(Number.isInteger(answer) && Boolean(mask & (1 << (answer - 1))))
       return
     }
     const cards = 'id' in this.state.puzzle ? this.state.puzzle.cards : []
@@ -62,6 +98,7 @@ export class GameSession {
   }
 
   hint(): void {
+    if (!this.canInput()) return
     const puzzle = this.state.puzzle
     if ('id' in puzzle) {
       this.state.message = `提示：${this.engine.solution(puzzle.cards)} = 24`
@@ -74,31 +111,46 @@ export class GameSession {
   }
 
   next(): void {
-    this.seed = mixSeed(this.seed + 1)
-    this.state.puzzle = this.createPuzzle(this.state.mode)
-    this.state.expression = ''
+    if (!this.state.started || this.state.mode === 'daily') return
+    this.state.puzzle = this.createPuzzle(this.state.mode, true)
+    this.resetInput()
     this.state.message = '新题目已准备好'
   }
 
   private createState(mode: GameMode): SessionState {
-    const survival = mode === 'survival'
-    const now = performance.now()
     return {
       mode,
-      puzzle: this.createPuzzle(mode),
+      puzzle: this.createPuzzle(mode, false),
+      inputTokens: [],
       expression: '',
-      message: mode === 'daily' ? '今日题目在所有设备上保持一致' : '使用每个数字一次，结果等于 24',
+      message: mode === 'daily' ? '每日挑战每天固定，点击开始后查看题目' : '点击开始进入本模式',
       score: 0,
       streak: 0,
-      remainingMs: survival ? SURVIVAL_START_MS : 0,
-      deadline: survival ? now + SURVIVAL_START_MS : null,
+      remainingMs: mode === 'survival' ? SURVIVAL_START_MS : 0,
+      deadline: null,
+      started: false,
       finished: false,
     }
   }
 
-  private createPuzzle(mode: GameMode) {
-    const seed = mode === 'daily' ? seedFromDate(new Date()) : this.seed
+  private createPuzzle(mode: GameMode, advance: boolean) {
+    if (mode === 'daily') return this.engine.puzzle(this.seeds.daily)
+    if (advance) this.seeds[mode] = mixSeed(this.seeds[mode] + 1)
+    const seed = this.seeds[mode]
     return mode === 'reverse' ? this.engine.reverse(seed) : this.engine.puzzle(seed)
+  }
+
+  private canInput(): boolean {
+    return this.state.started && !this.state.finished
+  }
+
+  private syncExpression(): void {
+    this.state.expression = this.state.inputTokens.map((token) => token.text).join('')
+  }
+
+  private resetInput(): void {
+    this.state.inputTokens = []
+    this.state.expression = ''
   }
 
   private handleResult(correct: boolean): void {
@@ -112,7 +164,12 @@ export class GameSession {
     this.state.message = this.state.mode === 'reverse' ? '正确，这个数字可以补成 24！' : '正确！漂亮的解法'
     if (this.state.mode === 'survival') this.adjustDeadline(this.state.streak % 5 === 0 ? 8_000 : 5_000)
     if (this.state.mode === 'daily') this.state.finished = true
-    else window.setTimeout(() => this.next(), 650)
+    else {
+      const completedMode = this.state.mode
+      window.setTimeout(() => {
+        if (this.state.started && !this.state.finished && this.state.mode === completedMode) this.next()
+      }, 650)
+    }
   }
 
   private penalize(): void {

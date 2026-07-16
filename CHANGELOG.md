@@ -17,3 +17,8 @@ All notable changes to this project are documented in this file.
 ### Fixed
 
 - Load the Emscripten glue code as a public runtime script instead of importing it as a Vite source module.
+- Prevent direct keyboard editing and model expression input as reusable card/operator tokens.
+- Delete two-digit cards atomically and restore a card after its token is removed.
+- Fix reverse-mode input being cleared immediately.
+- Start every mode explicitly and delay the survival timer until the start action.
+- Give classic, reverse, and survival modes independent random sequences.

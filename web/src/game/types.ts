@@ -26,14 +26,21 @@ export interface GameEngine {
   reverse(seed: number): ReversePuzzle
 }
 
+export interface InputToken {
+  text: string
+  cardIndex?: number
+}
+
 export interface SessionState {
   mode: GameMode
   puzzle: Puzzle | ReversePuzzle
+  inputTokens: InputToken[]
   expression: string
   message: string
   score: number
   streak: number
   remainingMs: number
   deadline: number | null
+  started: boolean
   finished: boolean
 }
