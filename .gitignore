@@ -1,0 +1,9 @@
+core/build/
+web/dist/
+web/node_modules/
+web/*.tsbuildinfo
+node_modules/
+web/public/wasm/game24.js
+web/public/wasm/game24.wasm
+*.exe
+*.o

@@ -1,0 +1,122 @@
+# Make 24：24 点小游戏
+
+这是一个以 C 作为规则与计算核心、以 TypeScript + Vite 作为浏览器前端的 24 点小游戏。C 核心可编译为 WebAssembly，前端通过稳定的 `GameEngine` 接口调用，因此游戏模式、界面和求解算法彼此解耦。
+
+当前包含：
+
+- 经典模式：使用四张牌构造结果为 24 的表达式。
+- 每日挑战：通过固定日期种子保证同一天题目一致。
+- 反向 24 点：给出三个数字，填写任意一个可以补成 24 的数字。
+- 限时生存：初始 60 秒，答对加时、答错与提示扣时。
+- 精确有理数计算：避免浮点误差。
+- C 原生测试和 TypeScript 类型检查。
+- WASM 缺失时的 TypeScript 开发引擎，方便首次启动项目。
+
+## 项目结构
+
+```text
+24/
+├─ core/
+│  ├─ include/game24.h       # 稳定的公共 C API
+│  ├─ src/
+│  │  ├─ solver.c            # DFS 求解器
+│  │  ├─ expression.c        # 表达式解析与校验
+│  │  ├─ generator.c         # 固定 PRNG、题库和反向题
+│  │  └─ wasm_api.c          # 极薄的 WASM 导出层
+│  └─ tests/test_game24.c    # C 核心测试
+├─ web/
+│  ├─ src/game/              # 游戏领域类型、随机数和会话状态机
+│  ├─ src/infrastructure/    # WASM 与开发引擎适配器
+│  ├─ src/app/               # 页面渲染
+│  └─ src/styles/            # 响应式样式
+├─ scripts/                  # Windows 构建与测试脚本
+├─ legacy/table24.h          # 1362 道有解题库（原始代码归档于此）
+├─ package.json              # pnpm 根命令
+└─ pnpm-workspace.yaml       # pnpm workspace
+```
+
+依赖方向始终是：
+
+```text
+UI → GameSession → GameEngine 接口 → WasmEngine → C/WASM
+                                  ↘ LocalEngine（仅开发降级）
+```
+
+新增游戏模式时优先修改 `web/src/game`，不需要修改求解器；替换求解算法时只需保持 `game24.h` 和 `GameEngine` 接口不变。
+
+## 环境要求
+
+- Node.js 20.19+ 或 22.12+
+- pnpm 10+
+- GCC（运行 C 测试）
+- Emscripten SDK（生成 WASM，可稍后安装）
+
+## 第一次启动
+
+```powershell
+cd 24
+pnpm install
+pnpm dev
+```
+
+浏览器打开 `http://localhost:2424`。如果还没有安装 Emscripten，页面右上角会显示 `TS · DEV`，所有模式仍然可以体验。开发引擎使用一组精选可解题；编译 WASM 后会自动切换到完整的 1362 道 C 题库。
+
+## 安装并构建 WASM
+
+从 Emscripten 官方仓库安装 emsdk 后，在当前 PowerShell 会话激活环境：
+
+```powershell
+git clone https://github.com/emscripten-core/emsdk.git
+cd emsdk
+.\emsdk install latest
+.\emsdk activate latest
+.\emsdk_env.ps1
+```
+
+回到项目目录：
+
+```powershell
+pnpm build:wasm
+pnpm dev
+```
+
+成功后会生成：
+
+```text
+web/public/wasm/game24.js
+web/public/wasm/game24.wasm
+```
+
+页面右上角会显示 `C · WASM`。
+
+## 常用命令
+
+```powershell
+pnpm dev          # 启动前端开发服务器
+pnpm test:core    # 编译并运行 C 测试
+pnpm test         # C 测试 + TypeScript 类型检查
+pnpm build:wasm   # 使用 Emscripten 生成 WASM
+pnpm build:web    # 仅构建前端
+pnpm build        # 构建 WASM（可跳过）和前端
+```
+
+## 核心设计说明
+
+### 每日挑战
+
+日期编码为 `YYYYMMDD`，再经过固定整数哈希。随机算法由项目自行实现，不依赖跨平台结果不一致的 `rand()`。当前采用玩家本地日期；未来若增加全球排行榜，应由服务器下发挑战日期。
+
+### 反向 24 点
+
+反向题不会只接受被移除的原数字。核心会测试 `1..13` 的全部候选，并以 13 位 bit mask 返回所有有效答案，避免玩家给出另一种正确答案却被误判。
+
+### 生存模式
+
+前端使用 `performance.now()` 和截止时间计算剩余时间，避免 `setInterval` 漂移。规则为：答对 `+5s`，连续第五题额外增加到 `+8s`，答错 `-5s`，提示 `-8s`，时间上限 90 秒。
+
+## 后续建议
+
+1. 为 1362 道题离线生成难度标签，让生存模式逐级抽题。
+2. 将每日挑战成绩写入 IndexedDB，并增加连续打卡。
+3. 增加 Playwright 端到端测试和 WASM/开发引擎一致性测试。
+4. 若接入在线排行榜，题目编号和时间必须由服务端签发。
